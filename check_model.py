@@ -1,7 +1,7 @@
 import google.generativeai as genai
 
 # PASTE YOUR API KEY HERE
-API_KEY = "AIzaSyAGHAWrPNEk-pUXS-P9zQ3w094TJc2bM9o" # <--- PASTE YOUR KEY HERE AGAIN
+API_KEY = "" # <--- PASTE YOUR KEY HERE AGAIN
 
 genai.configure(api_key=API_KEY)
 
