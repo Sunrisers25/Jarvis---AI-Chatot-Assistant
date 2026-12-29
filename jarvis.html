@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JARVIS Interface</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Open+Sans:wght@700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+
+    <style>
+        /* --- GLOBAL RESET --- */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { background: black; overflow: hidden; font-family: 'Orbitron', sans-serif; color: cyan; user-select: none; }
+
+        /* --- LAYERS --- */
+        #three-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+        .overlay-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 2; display: flex; justify-content: center; align-items: center; pointer-events: none; }
+        .ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 10; pointer-events: none; }
+
+        /* --- VISUAL EFFECTS --- */
+        .circle-effect { position: absolute; border-radius: 50%; border: 2px solid cyan; box-shadow: 0 0 15px cyan; opacity: 0; }
+        .ring-rotate { width: 600px; height: 600px; border: 2px dashed rgba(0, 255, 255, 0.3); animation: spin 20s linear infinite; }
+        .pulse-ring { width: 300px; height: 300px; border: 1px solid rgba(0, 255, 255, 0.5); animation: pulse 4s infinite ease-out; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        @keyframes pulse { 0% { transform: scale(0.8); opacity: 1; } 100% { transform: scale(1.5); opacity: 0; } }
+
+        /* --- SVG --- */
+        svg { position: absolute; width: 100%; height: 100%; max-width: 1000px; max-height: 1000px; }
+        .main-text { fill: rgba(255, 255, 255, 0.9); font-family: 'Orbitron', sans-serif; font-size: 24px; letter-spacing: 4px; font-weight: bold; text-shadow: 0 0 10px cyan; }
+        .hud-circle { fill: none; stroke: cyan; stroke-width: 2; filter: drop-shadow(0 0 5px cyan); }
+        .dashed-circle { fill: none; stroke: rgba(0, 255, 255, 0.5); stroke-width: 5; stroke-dasharray: 20, 10; }
+
+        /* --- WIDGETS --- */
+        .widget { position: absolute; background: rgba(0, 0, 0, 0.6); border: 1px solid cyan; border-left: 5px solid cyan; border-radius: 4px; padding: 15px; color: cyan; text-shadow: 0 0 5px cyan; box-shadow: 0 0 15px rgba(0, 255, 255, 0.2); font-family: 'Orbitron', sans-serif; min-width: 150px; backdrop-filter: blur(2px); }
+        .widget h3 { font-size: 0.8rem; color: rgba(255, 255, 255, 0.7); margin-bottom: 5px; text-transform: uppercase; }
+        .time-widget { top: 20px; right: 20px; text-align: right; }
+        .network-widget { bottom: 20px; left: 20px; }
+        .system-widget { top: 20px; left: 20px; }
+        
+        .interaction-prompt { position: absolute; bottom: 80px; right: 20px; color: white; animation: blink 2s infinite; pointer-events: auto; cursor: pointer; }
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+        /* Typing Area */
+        .typing-container { position: absolute; bottom: 15%; width: 100%; text-align: center; font-size: 1.5rem; text-shadow: 0 0 10px cyan; color: white; }
+
+        /* --- NEW INPUT BAR STYLES --- */
+        .input-area {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 500px;
+            display: flex;
+            gap: 10px;
+            pointer-events: auto; /* Allow clicking here */
+            z-index: 100;
+        }
+
+        #command-input {
+            flex-grow: 1;
+            background: rgba(0, 0, 0, 0.8);
+            border: 1px solid cyan;
+            color: white;
+            padding: 12px 20px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 16px;
+            outline: none;
+            box-shadow: 0 0 10px rgba(0, 255, 255, 0.3);
+            border-radius: 5px;
+        }
+
+        #command-input::placeholder { color: rgba(0, 255, 255, 0.5); }
+        #command-input:focus { box-shadow: 0 0 20px cyan; border: 1px solid white; }
+
+        #send-btn {
+            background: cyan;
+            color: black;
+            border: none;
+            padding: 0 20px;
+            font-family: 'Orbitron', sans-serif;
+            font-weight: bold;
+            cursor: pointer;
+            border-radius: 5px;
+            transition: 0.3s;
+        }
+        #send-btn:hover { background: white; box-shadow: 0 0 15px white; }
+
+    </style>
+</head>
+<body>
+
+    <div id="three-container"></div>
+
+    <div class="overlay-container">
+        <div class="circle-effect ring-rotate"></div>
+        <div class="circle-effect pulse-ring"></div>
+        <svg viewBox="0 0 800 800">
+            <circle cx="400" cy="400" r="350" class="dashed-circle">
+                <animateTransform attributeName="transform" type="rotate" from="0 400 400" to="360 400 400" dur="20s" repeatCount="indefinite"/>
+            </circle>
+            <circle cx="400" cy="400" r="100" class="hud-circle" opacity="0.5" />
+            <text x="400" y="400" dominant-baseline="middle" text-anchor="middle" class="main-text">J.A.R.V.I.S</text>
+            <rect x="0" y="0" width="800" height="2" fill="cyan" opacity="0.3">
+                <animate attributeName="y" values="0;800;0" dur="5s" repeatCount="indefinite" />
+            </rect>
+        </svg>
+    </div>
+
+    <div class="ui-layer">
+        <div class="widget system-widget">
+            <h3>System Status</h3>
+            <p>ONLINE</p>
+        </div>
+        <div class="widget time-widget">
+            <h3>Local Time</h3>
+            <p id="current-time">Loading...</p>
+        </div>
+        <div class="widget network-widget">
+            <h3>Network</h3>
+            <p id="network-speed">Analyzing...</p>
+        </div>
+        <div class="typing-container">
+            <p id="typing-text">System Initializing...</p>
+        </div>
+        
+        <div id="voice-trigger" class="widget interaction-prompt">
+            <h3>Microphone</h3>
+            <p>Click to Speak</p>
+        </div>
+
+        <div class="input-area" onclick="event.stopPropagation()">
+            <input type="text" id="command-input" placeholder="Type a command or ask a question..." autocomplete="off">
+            <button id="send-btn">SEND</button>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. VISUALS (Three.js) ---
+        const initThreeJS = () => {
+            const container = document.getElementById('three-container');
+            const scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x000000, 0.035);
+            const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.z = 5;
+            const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            container.appendChild(renderer.domElement);
+
+            const geometry = new THREE.IcosahedronGeometry(1, 1);
+            const material = new THREE.MeshBasicMaterial({ color: 0x00ffff, wireframe: true, transparent: true, opacity: 0.5 });
+            const core = new THREE.Mesh(geometry, material);
+            scene.add(core);
+
+            const ringGeo = new THREE.TorusGeometry(2.5, 0.02, 16, 100);
+            const ringMat = new THREE.MeshBasicMaterial({ color: 0x00aaaa, side: THREE.DoubleSide });
+            const ring1 = new THREE.Mesh(ringGeo, ringMat);
+            const ring2 = new THREE.Mesh(ringGeo, ringMat);
+            const ring3 = new THREE.Mesh(ringGeo, ringMat);
+            ring1.rotation.x = Math.PI / 2;
+            ring2.rotation.y = Math.PI / 2;
+            scene.add(ring1, ring2, ring3);
+
+            function animate() {
+                requestAnimationFrame(animate);
+                core.rotation.x += 0.005; core.rotation.y += 0.005;
+                ring1.rotation.z += 0.01; ring2.rotation.x += 0.01; ring3.rotation.y += 0.01;
+                renderer.render(scene, camera);
+            }
+            animate();
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        };
+
+        // --- 2. WIDGET LOGIC ---
+        const initWidgets = () => {
+            setInterval(() => {
+                document.getElementById('current-time').textContent = new Date().toLocaleTimeString();
+            }, 1000);
+            
+            const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+            if(connection) document.getElementById('network-speed').textContent = `${connection.downlink} Mbps`;
+        };
+
+        // --- 3. INPUT HANDLING (Text & Voice) ---
+        const initInputs = () => {
+            const typingText = document.getElementById("typing-text");
+            const voiceBtn = document.getElementById("voice-trigger");
+            const inputField = document.getElementById("command-input");
+            const sendBtn = document.getElementById("send-btn");
+
+            // --- TEXT INPUT LOGIC ---
+            function sendTextCommand() {
+                const text = inputField.value;
+                if(text.trim() === "") return;
+                
+                typingText.textContent = `You: "${text}"`;
+                inputField.value = ""; // Clear input
+                askJarvis(text);
+            }
+
+            // Send on Button Click
+            sendBtn.addEventListener("click", sendTextCommand);
+
+            // Send on Enter Key
+            inputField.addEventListener("keypress", (e) => {
+                if (e.key === "Enter") sendTextCommand();
+            });
+
+            // --- VOICE INPUT LOGIC ---
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+            if (SpeechRecognition) {
+                const recognition = new SpeechRecognition();
+                recognition.continuous = false;
+                recognition.lang = 'en-US';
+
+                // Only start voice when clicking the MIC BUTTON or the BODY (but not the input box)
+                const startListening = () => {
+                    try {
+                        recognition.start();
+                        typingText.textContent = "Listening...";
+                    } catch (e) {
+                        console.log("Mic already active");
+                    }
+                };
+
+                voiceBtn.addEventListener('click', (e) => {
+                    e.stopPropagation(); // Prevent double firing
+                    startListening();
+                });
+
+                // Clicking empty space also triggers mic, but typing box ignores it
+                document.body.addEventListener('click', (e) => {
+                    // Check if we clicked the input area
+                    if (!e.target.closest('.input-area') && !e.target.closest('.widget')) {
+                        startListening();
+                    }
+                });
+
+                recognition.onresult = async (event) => {
+                    const transcript = event.results[0][0].transcript;
+                    typingText.textContent = `You: "${transcript}"`;
+                    await askJarvis(transcript);
+                };
+
+                recognition.onerror = (event) => {
+                    console.error("Speech Error:", event.error);
+                    if(event.error === 'not-allowed') typingText.textContent = "Error: Mic blocked.";
+                };
+            } else {
+                voiceBtn.style.display = 'none'; // Hide voice button if not supported
+            }
+        };
+
+        // --- 4. CONNECT TO PYTHON BRAIN ---
+        async function askJarvis(message) {
+            const typingText = document.getElementById("typing-text");
+            typingText.textContent = "Processing...";
+
+            try {
+                const response = await fetch('/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: message })
+                });
+                
+                const data = await response.json();
+                const aiResponse = data.response;
+
+                typingText.textContent = "JARVIS: " + aiResponse;
+                speak(aiResponse);
+
+            } catch (error) {
+                console.error("Backend Error:", error);
+                typingText.textContent = "Error: Backend offline.";
+                speak("I cannot connect to the servers, sir.");
+            }
+        }
+
+        // --- 5. SPEECH SYNTHESIS (Mouth) ---
+        function speak(text) {
+            const synth = window.speechSynthesis;
+            const utterance = new SpeechSynthesisUtterance(text);
+            let voices = synth.getVoices();
+            if (!voices.length) {
+                synth.onvoiceschanged = () => {
+                    voices = synth.getVoices();
+                    setVoiceAndSpeak(utterance, voices);
+                };
+            } else {
+                setVoiceAndSpeak(utterance, voices);
+            }
+        }
+
+        function setVoiceAndSpeak(utterance, voices) {
+            const preferredVoice = voices.find(v => v.name.includes("Google US English") || v.name.includes("David") || v.name.includes("Male"));
+            if (preferredVoice) utterance.voice = preferredVoice;
+            utterance.pitch = 0.9;
+            utterance.rate = 1.0;
+            window.speechSynthesis.speak(utterance);
+        }
+
+        // --- INITIALIZATION ---
+        document.addEventListener("DOMContentLoaded", () => {
+            initThreeJS();
+            initWidgets();
+            initInputs(); // Replaced initVoice with initInputs
+            
+            setTimeout(() => {
+                const text = "Systems Online.";
+                document.getElementById("typing-text").textContent = text;
+                speak(text);
+            }, 1000);
+        });
+
+    </script>
+</body>
+</html>
